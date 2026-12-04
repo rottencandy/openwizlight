@@ -65,10 +65,12 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(selected.mac) { viewModel.refresh(selected) }
                     DeviceScreen(
                         device = selected,
+                        customName = state.names[selected.mac],
                         error = state.error,
                         needsKey = selected.requiresSigning && state.signingKey == null,
                         onSetUpKey = { settingUpKey = true },
                         onBack = { selectedMac = null },
+                        onRename = { viewModel.rename(selected.mac, it) },
                         onPowerChange = { viewModel.setPower(selected, it) },
                         onBrightnessChange = { viewModel.setBrightness(selected, it) },
                         onColorTempChange = { viewModel.setColorTemp(selected, it) },

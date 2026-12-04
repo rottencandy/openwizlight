@@ -14,6 +14,7 @@ import io.github.rottencandy.openwizlight.wiz.WizDiscovery
 import io.github.rottencandy.openwizlight.wiz.WizErrorException
 import io.github.rottencandy.openwizlight.wiz.WizPilot
 import io.github.rottencandy.openwizlight.wiz.decodeSigningKey
+import io.github.rottencandy.openwizlight.wiz.defaultName
 import io.github.rottencandy.openwizlight.wiz.findSigningKeys
 import io.github.rottencandy.openwizlight.wiz.requiresSigning
 import kotlinx.coroutines.Dispatchers
@@ -35,12 +36,14 @@ import java.io.IOException
 
 /**
  * @property signingKey the home's `udp_signing_key` as hex, null if none is set
+ * @property names names the user gave devices, by MAC
  */
 data class ScanState(
     val devices: List<WizDevice> = emptyList(),
     val scanning: Boolean = false,
     val error: StatusError? = null,
     val signingKey: String? = null,
+    val names: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -54,15 +57,24 @@ data class StatusError(val message: String, val offerKeySetup: Boolean = false)
 fun ScanState.devicesNeedingKey(): Int =
     if (signingKey == null) devices.count { it.requiresSigning } else 0
 
+/** Name shown for [device]: the user's, else [defaultName]. */
+fun ScanState.nameOf(device: WizDevice): String = names[device.mac] ?: device.defaultName()
+
 private const val PREFS_NAME = "settings"
 private const val PREF_SIGNING_KEY = "udp_signing_key"
+/** Kept apart from [PREFS_NAME] so its keys are exactly the named devices' MACs. */
+private const val NAMES_PREFS_NAME = "device_names"
 
 class DeviceListViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val namePrefs = application.getSharedPreferences(NAMES_PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow(
-        ScanState(signingKey = prefs.getString(PREF_SIGNING_KEY, null)),
+        ScanState(
+            signingKey = prefs.getString(PREF_SIGNING_KEY, null),
+            names = namePrefs.all.mapNotNull { (mac, name) -> (name as? String)?.let { mac to it } }.toMap(),
+        ),
     )
     val state: StateFlow<ScanState> = _state.asStateFlow()
 
@@ -101,6 +113,13 @@ class DeviceListViewModel(application: Application) : AndroidViewModel(applicati
         prefs.edit { if (normalized == null) remove(PREF_SIGNING_KEY) else putString(PREF_SIGNING_KEY, normalized) }
         _state.update { it.copy(signingKey = normalized, error = null) }
         return true
+    }
+
+    /** Names the device with [mac]; a blank [name] restores its default name. */
+    fun rename(mac: String, name: String) {
+        val trimmed = name.trim().ifEmpty { null }
+        namePrefs.edit { if (trimmed == null) remove(mac) else putString(mac, trimmed) }
+        _state.update { it.copy(names = if (trimmed == null) it.names - mac else it.names + (mac to trimmed)) }
     }
 
     /**

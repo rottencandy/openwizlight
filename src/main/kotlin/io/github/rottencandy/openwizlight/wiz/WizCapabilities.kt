@@ -65,6 +65,9 @@ fun detectCapabilities(
     )
 }
 
+/** Device class a module name (e.g. "ESP01_SHRGB1C_31") implies, null if it has no class part. */
+fun deviceClassOf(moduleName: String): DeviceClass? = classFromModuleName(moduleName)?.first
+
 /**
  * Parses the second `_`-separated part of a module name into (class, effects, dual head).
  * The checks run in pywizlight's order, since e.g. "DDTW" also contains "TW".

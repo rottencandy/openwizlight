@@ -29,7 +29,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.rottencandy.openwizlight.wiz.defaultName
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,17 +73,21 @@ private val SHOWN_CONFIG_FIELDS = setOf("mac", "moduleName", "fwVersion")
 /**
  * Controls for one device.
  *
+ * @param customName the name the user gave the device, null if it uses its [defaultName]
  * @param needsKey whether the device can't be controlled until a signing key is set up
  * @param onSetUpKey opens the signing key setup
+ * @param onRename names the device; a blank name restores the default
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceScreen(
     device: WizDevice,
+    customName: String?,
     error: StatusError?,
     needsKey: Boolean,
     onSetUpKey: () -> Unit,
     onBack: () -> Unit,
+    onRename: (String) -> Unit,
     onPowerChange: (Boolean) -> Unit,
     onBrightnessChange: (Int) -> Unit,
     onColorTempChange: (Int) -> Unit,
@@ -86,15 +97,20 @@ fun DeviceScreen(
     onReboot: () -> Unit,
 ) {
     var showDetails by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    val name = customName ?: device.defaultName()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(device.displayName()) },
+                title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
+                    IconButton(onClick = { renaming = true }) {
+                        Icon(Icons.Outlined.Edit, contentDescription = "Rename")
+                    }
                     IconButton(onClick = { showDetails = true }) {
                         Icon(Icons.Outlined.Info, contentDescription = "Device details")
                     }
@@ -129,8 +145,44 @@ fun DeviceScreen(
     }
 
     if (showDetails) {
-        DeviceDetailsSheet(device, onReboot, onDismiss = { showDetails = false })
+        DeviceDetailsSheet(device, name, onReboot, onDismiss = { showDetails = false })
     }
+    if (renaming) {
+        RenameDialog(
+            current = customName.orEmpty(),
+            defaultName = device.defaultName(),
+            onRename = { onRename(it); renaming = false },
+            onDismiss = { renaming = false },
+        )
+    }
+}
+
+/** Edits a device's name, prefilled with [current]; the [defaultName] shows when it's empty. */
+@Composable
+private fun RenameDialog(
+    current: String,
+    defaultName: String,
+    onRename: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text(defaultName) },
+                supportingText = { Text("Leave empty to use the default name") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onRename(text) }),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onRename(text) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /**
@@ -139,13 +191,13 @@ fun DeviceScreen(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DeviceDetailsSheet(device: WizDevice, onReboot: () -> Unit, onDismiss: () -> Unit) {
+private fun DeviceDetailsSheet(device: WizDevice, name: String, onReboot: () -> Unit, onDismiss: () -> Unit) {
     var confirmingReboot by rememberSaveable { mutableStateOf(false) }
     if (confirmingReboot) {
         AlertDialog(
             onDismissRequest = { confirmingReboot = false },
             icon = { Icon(Icons.Filled.RestartAlt, contentDescription = null) },
-            title = { Text("Reboot ${device.displayName()}?") },
+            title = { Text("Reboot $name?") },
             text = { Text("The device will be unreachable until it reconnects to Wi-Fi.") },
             confirmButton = {
                 TextButton(onClick = { confirmingReboot = false; onReboot(); onDismiss() }) { Text("Reboot") }

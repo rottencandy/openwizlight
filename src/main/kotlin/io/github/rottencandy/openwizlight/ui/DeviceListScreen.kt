@@ -70,7 +70,7 @@ fun DeviceListScreen(
                     item(key = "empty") { StatusText("No devices found") }
                 }
                 items(state.devices, key = { it.mac }) { device ->
-                    DeviceRow(device = device, onClick = { onDeviceClick(device) })
+                    DeviceRow(device = device, name = state.nameOf(device), onClick = { onDeviceClick(device) })
                     HorizontalDivider()
                 }
             }
@@ -79,7 +79,7 @@ fun DeviceListScreen(
 }
 
 @Composable
-private fun DeviceRow(device: WizDevice, onClick: () -> Unit) {
+private fun DeviceRow(device: WizDevice, name: String, onClick: () -> Unit) {
     val on = device.pilot?.on == true
     ListItem(
         leadingContent = {
@@ -90,14 +90,11 @@ private fun DeviceRow(device: WizDevice, onClick: () -> Unit) {
                 tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        headlineContent = { Text(device.displayName()) },
+        headlineContent = { Text(name) },
         supportingContent = { Text(stateSummary(device)) },
         modifier = Modifier.clickable(onClick = onClick),
     )
 }
-
-/** Name shown for a device: its model once known, otherwise its MAC. */
-internal fun WizDevice.displayName(): String = moduleName ?: mac
 
 /** One-line state, e.g. "On · 80%", "Off" or "Unknown" before the device answers. */
 private fun stateSummary(device: WizDevice): String =

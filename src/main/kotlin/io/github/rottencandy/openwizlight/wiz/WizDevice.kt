@@ -22,6 +22,16 @@ data class WizDevice(
 )
 
 /**
+ * Name for a device the user hasn't named: its kind and the last six hex digits of its MAC,
+ * as Home Assistant's WiZ integration does (e.g. "RGB tunable 1A2B3C"). The bulbs store no
+ * name of their own. Until the kind is known it's "WiZ 1A2B3C".
+ */
+fun WizDevice.defaultName(): String {
+    val kind = capabilities?.deviceClass ?: moduleName?.let(::deviceClassOf)
+    return "${kind?.label ?: "WiZ"} ${mac.takeLast(6).uppercase()}"
+}
+
+/**
  * Light state as reported by `getPilot`.
  *
  * @property dimming brightness in percent, null for devices that don't dim (e.g. sockets)
