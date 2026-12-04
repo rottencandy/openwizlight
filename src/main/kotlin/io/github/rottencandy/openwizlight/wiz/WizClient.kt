@@ -47,6 +47,20 @@ object WizClient {
         method: String,
         params: JSONObject = JSONObject(),
         signingKey: ByteArray? = null,
+    ): JSONObject {
+        val reply = requestReply(ip, method, params, signingKey)
+        return reply.optJSONObject("result") ?: throw IOException("$ip: $method reply has no result")
+    }
+
+    /**
+     * Like [request], but returns the whole reply instead of its "result", for callers that
+     * need the envelope, e.g. to check [requiresSigning].
+     */
+    suspend fun requestReply(
+        ip: String,
+        method: String,
+        params: JSONObject = JSONObject(),
+        signingKey: ByteArray? = null,
     ): JSONObject = withContext(Dispatchers.IO) {
         val message = signingKey
             ?.let { signedMessage(method, params, it, System.currentTimeMillis() / 1000) }
@@ -62,7 +76,7 @@ object WizClient {
             } ?: throw SocketTimeoutException("$ip: no response to $method")
         }
         reply.optJSONObject("error")?.let { throw WizErrorException(ip, method, it) }
-        reply.optJSONObject("result") ?: throw IOException("$ip: $method reply has no result")
+        reply
     }
 
     suspend fun getPilot(ip: String, signingKey: ByteArray? = null): WizPilot =

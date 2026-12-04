@@ -15,6 +15,7 @@ import io.github.rottencandy.openwizlight.wiz.WizErrorException
 import io.github.rottencandy.openwizlight.wiz.WizPilot
 import io.github.rottencandy.openwizlight.wiz.decodeSigningKey
 import io.github.rottencandy.openwizlight.wiz.findSigningKeys
+import io.github.rottencandy.openwizlight.wiz.requiresSigning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,9 +39,20 @@ import java.io.IOException
 data class ScanState(
     val devices: List<WizDevice> = emptyList(),
     val scanning: Boolean = false,
-    val error: String? = null,
+    val error: StatusError? = null,
     val signingKey: String? = null,
 )
+
+/**
+ * An error for the status line.
+ *
+ * @property offerKeySetup whether changing the signing key may fix it, so the UI links to setup
+ */
+data class StatusError(val message: String, val offerKeySetup: Boolean = false)
+
+/** How many listed devices can't be controlled until a signing key is set. */
+fun ScanState.devicesNeedingKey(): Int =
+    if (signingKey == null) devices.count { it.requiresSigning } else 0
 
 private const val PREFS_NAME = "settings"
 private const val PREF_SIGNING_KEY = "udp_signing_key"
@@ -73,7 +85,7 @@ class DeviceListViewModel(application: Application) : AndroidViewModel(applicati
                 }
                 null
             } catch (e: IOException) {
-                "Scan failed: ${e.message}"
+                StatusError("Scan failed: ${e.message}")
             }
             _state.update { it.copy(scanning = false, error = error) }
         }
@@ -157,7 +169,7 @@ class DeviceListViewModel(application: Application) : AndroidViewModel(applicati
                 WizClient.reboot(device.ip, currentKey())
                 _state.update { it.copy(error = null) }
             } catch (e: IOException) {
-                _state.update { it.copy(error = controlErrorMessage(e, it.signingKey != null)) }
+                _state.update { it.withControlError(device.mac, e) }
             }
         }
     }
@@ -224,7 +236,7 @@ class DeviceListViewModel(application: Application) : AndroidViewModel(applicati
             } catch (e: IOException) {
                 _state.update {
                     it.updateDevice(device.mac) { d -> d.copy(pilot = previous) }
-                        .copy(error = controlErrorMessage(e, it.signingKey != null))
+                        .withControlError(device.mac, e)
                 }
             }
         }
@@ -236,7 +248,8 @@ class DeviceListViewModel(application: Application) : AndroidViewModel(applicati
      */
     private suspend fun fetchSystemConfig(device: WizDevice) {
         try {
-            val config = WizClient.request(device.ip, "getSystemConfig", signingKey = currentKey())
+            val reply = WizClient.requestReply(device.ip, "getSystemConfig", signingKey = currentKey())
+            val config = reply.optJSONObject("result") ?: return
             _state.update {
                 it.updateDevice(device.mac) { d ->
                     d.copy(
@@ -244,6 +257,7 @@ class DeviceListViewModel(application: Application) : AndroidViewModel(applicati
                         fwVersion = config.optString("fwVersion").ifEmpty { null },
                         systemConfig = config.keys().asSequence()
                             .associateWith { key -> config.get(key).toString() },
+                        requiresSigning = d.requiresSigning || requiresSigning(reply),
                     )
                 }
             }
@@ -265,14 +279,18 @@ class DeviceListViewModel(application: Application) : AndroidViewModel(applicati
     }
 }
 
-/** Turns signing-related device errors into actionable messages. */
-private fun controlErrorMessage(e: IOException, hasKey: Boolean): String? =
+/**
+ * Records a failed command to the device with [mac]. An unsigned write rejected for lack of a
+ * signature marks the device as requiring signing instead of showing an error, since the UI
+ * then explains how to set up a key; a rejected signature links to the key setup.
+ */
+private fun ScanState.withControlError(mac: String, e: IOException): ScanState =
     when {
-        e is WizErrorException && e.code == WizErrorException.INVALID_PARAMS && !hasKey ->
-            "This device requires a signing key"
+        e is WizErrorException && e.code == WizErrorException.INVALID_PARAMS && signingKey == null ->
+            updateDevice(mac) { it.copy(requiresSigning = true) }.copy(error = null)
         e is WizErrorException && e.code == WizErrorException.SECURITY_ERROR ->
-            "Signing key rejected: wrong key, or the phone's clock is off"
-        else -> e.message
+            copy(error = StatusError("Signing key rejected: wrong key, or the phone's clock is off", offerKeySetup = true))
+        else -> copy(error = e.message?.let(::StatusError))
     }
 
 /** Adds or replaces (by MAC) a device, keeping the list ordered by IP. */

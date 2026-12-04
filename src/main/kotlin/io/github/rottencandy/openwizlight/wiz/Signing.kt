@@ -11,8 +11,9 @@ private const val SIGNING_KEY_BYTES = 16
 private const val HMAC_ALGORITHM = "HmacSHA256"
 
 /**
- * Decodes a `udp_signing_key` (32 hex characters, from the WiZ app's local integration export)
- * into raw key bytes, or returns null if it isn't valid hex of the right length.
+ * Decodes a `udp_signing_key` (32 hex characters, generated in the WiZ app under Settings >
+ * Security once local control is allowed) into raw key bytes, or returns null if it isn't
+ * valid hex of the right length.
  */
 fun decodeSigningKey(hex: String): ByteArray? =
     hex.trim()
@@ -22,6 +23,12 @@ fun decodeSigningKey(hex: String): ByteArray? =
         ?.toByteArray()
 
 private fun Char.isHexDigit(): Boolean = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
+
+/**
+ * Whether a device [reply] comes from firmware that requires signed writes: such firmware
+ * marks every reply, reads included, with `"env":"pro"`.
+ */
+fun requiresSigning(reply: JSONObject): Boolean = reply.optString("env") == "pro"
 
 /** Serializes an unsigned request. */
 internal fun plainMessage(method: String, params: JSONObject): String =

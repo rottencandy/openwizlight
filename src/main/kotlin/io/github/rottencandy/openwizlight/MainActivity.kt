@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 import io.github.rottencandy.openwizlight.ui.DeviceListScreen
 import io.github.rottencandy.openwizlight.ui.DeviceListViewModel
 import io.github.rottencandy.openwizlight.ui.DeviceScreen
+import io.github.rottencandy.openwizlight.ui.SigningKeySetupScreen
+import io.github.rottencandy.openwizlight.ui.devicesNeedingKey
 import io.github.rottencandy.openwizlight.ui.theme.OpenWizLightTheme
 
 class MainActivity : ComponentActivity() {
@@ -35,18 +37,28 @@ class MainActivity : ComponentActivity() {
         setContent {
             OpenWizLightTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
-                // Two screens don't warrant a navigation library: the open device's MAC is the back stack.
+                // Three screens don't warrant a navigation library: the open device's MAC is the
+                // back stack, with the key setup layered over whichever screen opened it.
                 var selectedMac by rememberSaveable { mutableStateOf<String?>(null) }
+                var settingUpKey by rememberSaveable { mutableStateOf(false) }
                 // Falls back to the list if the device vanishes, e.g. after a rescan.
                 val selected = state.devices.find { it.mac == selectedMac }
 
-                if (selected == null) {
+                if (settingUpKey) {
+                    BackHandler { settingUpKey = false }
+                    SigningKeySetupScreen(
+                        current = state.signingKey,
+                        devicesNeedingKey = state.devicesNeedingKey(),
+                        readSigningKey = viewModel::readSigningKey,
+                        onSave = viewModel::setSigningKey,
+                        onBack = { settingUpKey = false },
+                    )
+                } else if (selected == null) {
                     DeviceListScreen(
                         state = state,
                         onScan = viewModel::scan,
                         onDeviceClick = { selectedMac = it.mac },
-                        onSigningKeyChange = viewModel::setSigningKey,
-                        readSigningKey = viewModel::readSigningKey,
+                        onSetUpKey = { settingUpKey = true },
                     )
                 } else {
                     BackHandler { selectedMac = null }
@@ -54,6 +66,8 @@ class MainActivity : ComponentActivity() {
                     DeviceScreen(
                         device = selected,
                         error = state.error,
+                        needsKey = selected.requiresSigning && state.signingKey == null,
+                        onSetUpKey = { settingUpKey = true },
                         onBack = { selectedMac = null },
                         onPowerChange = { viewModel.setPower(selected, it) },
                         onBrightnessChange = { viewModel.setBrightness(selected, it) },

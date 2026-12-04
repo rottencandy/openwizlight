@@ -3,7 +3,9 @@ package io.github.rottencandy.openwizlight.wiz
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
 import javax.crypto.Mac
@@ -95,5 +97,16 @@ class SigningTest {
     @Test
     fun `findSigningKeys finds nothing in plain text`() {
         assertEquals(emptyList<String>(), findSigningKeys("not json"))
+    }
+
+    @Test
+    fun `requiresSigning detects pro firmware replies`() {
+        val pro = """{"method":"getSystemConfig","env":"pro","result":{"mac":"a8bb50000000"},"hmac":"x"}"""
+        assertTrue(requiresSigning(JSONObject(pro)))
+    }
+
+    @Test
+    fun `requiresSigning is false for plain replies`() {
+        assertFalse(requiresSigning(JSONObject("""{"method":"getSystemConfig","result":{"mac":"a8bb50000000"}}""")))
     }
 }

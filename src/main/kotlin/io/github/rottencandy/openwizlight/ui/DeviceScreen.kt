@@ -63,11 +63,19 @@ import kotlin.math.roundToInt
 /** Config fields already shown in their own rows, so they're left out of the raw listing. */
 private val SHOWN_CONFIG_FIELDS = setOf("mac", "moduleName", "fwVersion")
 
+/**
+ * Controls for one device.
+ *
+ * @param needsKey whether the device can't be controlled until a signing key is set up
+ * @param onSetUpKey opens the signing key setup
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceScreen(
     device: WizDevice,
-    error: String?,
+    error: StatusError?,
+    needsKey: Boolean,
+    onSetUpKey: () -> Unit,
     onBack: () -> Unit,
     onPowerChange: (Boolean) -> Unit,
     onBrightnessChange: (Int) -> Unit,
@@ -100,7 +108,13 @@ fun DeviceScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            error?.let { StatusText(it, isError = true) }
+            if (needsKey) {
+                SigningKeyCard(
+                    text = "This light only accepts commands signed with your home's key",
+                    onSetUp = onSetUpKey,
+                )
+            }
+            error?.let { ErrorStatus(it, onSetUpKey) }
 
             ControlsCard(
                 device,

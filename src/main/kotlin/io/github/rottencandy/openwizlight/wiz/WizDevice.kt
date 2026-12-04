@@ -8,6 +8,7 @@ package io.github.rottencandy.openwizlight.wiz
  * @property pilot current light state, null until fetched
  * @property systemConfig every field of the `getSystemConfig` reply, as display strings
  * @property capabilities supported controls, null until detected or if detection failed
+ * @property requiresSigning whether the firmware only accepts signed writes (see [requiresSigning])
  */
 data class WizDevice(
     val ip: String,
@@ -17,6 +18,7 @@ data class WizDevice(
     val pilot: WizPilot? = null,
     val systemConfig: Map<String, String> = emptyMap(),
     val capabilities: WizCapabilities? = null,
+    val requiresSigning: Boolean = false,
 )
 
 /**
