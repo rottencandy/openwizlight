@@ -33,3 +33,7 @@ Sources are under `src/main/kotlin/io/github/rottencandy/openwizlight/`:
 - Prefer a functional style: immutable data classes, state exposed as `StateFlow` and updated with `copy`, and pure helper functions.
 - Do blocking socket I/O on `Dispatchers.IO`, and expose it as `suspend` functions or a `Flow`.
 - Add a short KDoc to any function whose purpose isn't obvious.
+
+## Git
+
+- Don't use git worktrees for this repository unless explicitly asked; make changes directly in the main checkout.

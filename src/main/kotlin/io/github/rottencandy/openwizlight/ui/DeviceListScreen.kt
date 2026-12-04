@@ -1,9 +1,7 @@
 package io.github.rottencandy.openwizlight.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,10 +14,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -50,22 +48,27 @@ fun DeviceListScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (state.scanning) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            state.devicesNeedingKey().takeIf { it > 0 }?.let { count ->
-                SigningKeyCard(
-                    text = if (count == 1) "1 light needs a signing key before it can be controlled"
-                    else "$count lights need a signing key before they can be controlled",
-                    onSetUp = onSetUpKey,
-                )
-            }
-            state.error?.let { ErrorStatus(it, onSetUpKey) }
-            if (!state.scanning && state.error == null && state.devices.isEmpty()) {
-                StatusText("No devices found")
-            }
-            LazyColumn {
+        // The spinner doubles as the scan indicator, so it also shows for scans started elsewhere.
+        PullToRefreshBox(
+            isRefreshing = state.scanning,
+            onRefresh = onScan,
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) {
+            // Everything sits in a full-height list so the pull also works when it's empty.
+            LazyColumn(Modifier.fillMaxSize()) {
+                state.devicesNeedingKey().takeIf { it > 0 }?.let { count ->
+                    item(key = "signing-key") {
+                        SigningKeyCard(
+                            text = if (count == 1) "1 light needs a signing key before it can be controlled"
+                            else "$count lights need a signing key before they can be controlled",
+                            onSetUp = onSetUpKey,
+                        )
+                    }
+                }
+                state.error?.let { error -> item(key = "error") { ErrorStatus(error, onSetUpKey) } }
+                if (!state.scanning && state.error == null && state.devices.isEmpty()) {
+                    item(key = "empty") { StatusText("No devices found") }
+                }
                 items(state.devices, key = { it.mac }) { device ->
                     DeviceRow(device = device, onClick = { onDeviceClick(device) })
                     HorizontalDivider()
