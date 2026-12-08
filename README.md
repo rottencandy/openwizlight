@@ -4,6 +4,8 @@ An Android app for controlling [WiZ](https://www.wizconnected.com/) smart lights
 
 The device must be on the same Wi-Fi network as the lights.
 
+Disclaimer: OpenWiZLight is an independent project. It is not affiliated with, endorsed by or sponsored by Signify or WiZ. WiZ is a trademark of Signify Holding.
+
 ## Signing key
 
 Lights on newer firmware only accept commands signed with your home's key. The app shows a "Set up" prompt when it finds such a light; to get the key:
