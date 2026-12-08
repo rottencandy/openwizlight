@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The system splash screen shows the icon's foreground; give it the icon's background. -->
+    <style name="Theme.OpenWiZLight" parent="Base.Theme.OpenWiZLight">
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+    </style>
+</resources>

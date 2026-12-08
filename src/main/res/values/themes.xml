@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only the window shown before Compose draws; values-night swaps in the dark parent. -->
+    <style name="Base.Theme.OpenWiZLight" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.OpenWiZLight" parent="Base.Theme.OpenWiZLight" />
+</resources>

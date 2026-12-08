@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon (Android 13+): the foreground's shapes without the glow; only alpha is used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M46.25,61 A16,16 0 1,1 61.75,61 L60.5,65 L47.5,65 Z M47.5,67 h13 a1.25,1.25 0 0,1 0,2.5 h-13 a1.25,1.25 0 0,1 0,-2.5 Z M48.5,71 h11 a1.25,1.25 0 0,1 0,2.5 h-11 a1.25,1.25 0 0,1 0,-2.5 Z M51,75 h6 a2,2 0 0,1 -2,2 h-2 a2,2 0 0,1 -2,-2 Z" />
+</vector>
